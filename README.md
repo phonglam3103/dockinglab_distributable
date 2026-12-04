@@ -124,7 +124,7 @@ Redocking, native pairs:
 | 9BS9 | LSD | 0.46 Å | 0.46 Å, rank 1 | pass |
 
 Verified on Colab: the live redocking in section 5 reproduces the reference row above
-to three decimals (top score -6.131, top RMSD 2.06 A, best RMSD 0.29 A at exhaustiveness
+to three decimals (top score -6.131, top RMSD 2.06 Å, best RMSD 0.29 Å at exhaustiveness
 8), because Colab runs the same `vina_1.2.7_linux_x86_64` binary the reference was
 computed with.
 
@@ -139,10 +139,17 @@ pose first. Students should be able to name that as a scoring failure rather tha
 sampling failure.
 
 The search experiment in section 5 defaults to 8TZQ because it shows both failure modes in
-one table: at exhaustiveness 1 and 2 the correct pose is never found at all (sampling
-failure, best RMSD 2.6 Å), while from exhaustiveness 8 it is found at 0.2 Å but still not
-ranked first (scoring failure). Runtimes there are from a laptop; Colab's free tier is
-several times slower.
+one table. Measured on Colab's free CPU tier:
+
+| exhaustiveness | time | top RMSD | best RMSD | what it shows |
+|---|---|---|---|---|
+| 1 | 2.4 s | 4.21 Å | 4.21 Å | correct pose never found — sampling failure |
+| 2 | 3.0 s | 2.44 Å | 1.60 Å | found, but poorly |
+| 8 | 11.1 s | 2.06 Å | 0.29 Å | found, not ranked first — scoring failure |
+| 16 | 20.4 s | 2.06 Å | 0.29 Å | more search does not help |
+
+The whole experiment takes about 37 s on Colab, roughly 3× a laptop. Re-running it costs
+nothing: finished runs are reused from the results folder.
 
 ### After you push a change: Colab caches the notebook
 
