@@ -134,6 +134,21 @@ failure, best RMSD 2.6 Å), while from exhaustiveness 8 it is found at 0.2 Å bu
 ranked first (scoring failure). Runtimes there are from a laptop; Colab's free tier is
 several times slower.
 
+### After you push a change: Colab caches the notebook
+
+Colab caches the notebook it loads from GitHub, and a plain reload can keep serving
+the old one for some time. After pushing a change, open it once with
+
+```
+https://colab.research.google.com/github/phonglam3103/dockinglab_distributable/blob/main/notebooks/D2_Docking_Lab_1BG349.ipynb?flush_cache=true
+```
+
+and confirm your change is actually in the cell before telling students it is live.
+
+There is a second layer: a student who ran the notebook and later reconnects keeps the
+clone from their earlier session. The setup cell therefore fetches and hard-resets an
+existing copy to `origin/main` rather than skipping it, so corrected files do reach them.
+
 ### Changing the pinned versions
 
 Every package is pinned, in the notebook and in `requirements.txt`. If you update one,
