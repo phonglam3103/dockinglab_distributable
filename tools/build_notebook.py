@@ -108,7 +108,12 @@ if IN_COLAB:
                     "rdkit==2026.9.1", "numpy==2.5.4", "pandas==3.0.6",
                     "matplotlib==3.11.2", "scikit-learn==1.9.1", "py3Dmol==2.5.5",
                     "meeko==0.7.1", "molsanitizer[pdbqt]==0.8.0"], check=True)
-    if not Path("dockinglab_distributable").exists():
+    if Path("dockinglab_distributable").exists():
+        # A reconnected session keeps the old copy; refresh it so a corrected
+        # data file or notebook reaches you rather than being silently skipped.
+        subprocess.run(["git", "-C", "dockinglab_distributable", "fetch", "-q", "--depth", "1"], check=False)
+        subprocess.run(["git", "-C", "dockinglab_distributable", "reset", "-q", "--hard", "origin/main"], check=False)
+    else:
         subprocess.run(["git", "clone", "--depth", "1", REPO_URL], check=True)
     ROOT = Path("dockinglab_distributable")
 else:
