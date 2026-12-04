@@ -63,9 +63,15 @@ def code(text, form=True):
     body = text.strip("\n")
     metadata = {}
     if form:
-        title = next((v for k, v in TITLES.items() if k in body), None)
-        if title is None:
-            raise ValueError(f"No title for cell starting: {body.splitlines()[0][:70]!r}")
+        # Match at the start of a line, so a key cannot be swallowed by a longer
+        # name (STRUCTURE= would otherwise also match RESIDUE_STRUCTURE=), and
+        # insist on exactly one match so two cells can never share a title.
+        lines = body.splitlines()
+        hits = [v for k, v in TITLES.items() if any(l.startswith(k) for l in lines)]
+        if len(hits) != 1:
+            raise ValueError(f"{len(hits)} titles matched cell starting "
+                             f"{lines[0][:60]!r}: {hits}")
+        title = hits[0]
         body = f'#@title {title} {{ display-mode: "form" }}\n' + body
         metadata = {"cellView": "form"}
     cells.append({"cell_type": "code", "execution_count": None, "metadata": metadata,
