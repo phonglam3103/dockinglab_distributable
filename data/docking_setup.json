@@ -1,0 +1,42 @@
+{
+  "box_center": [
+    99.173,
+    125.476,
+    122.851
+  ],
+  "box_size": [
+    20.648,
+    19.618,
+    20.176
+  ],
+  "engine": "AutoDock Vina v1.2.7",
+  "scoring": "vina",
+  "seed": 42,
+  "exhaustiveness": 8,
+  "energy_range": 5,
+  "grids": {
+    "8IRS": {
+      "ligand": "Rotigotine",
+      "component": "R5F",
+      "smiles": "CCCN(CCc1cccs1)[C@H]1CCc2c(O)cccc2C1",
+      "prepared_smiles": "CCC[N@H+](CCc1cccs1)[C@H]1CCc2c(O)cccc2C1",
+      "resolution_A": 3.0
+    },
+    "8TZQ": {
+      "ligand": "Dopamine",
+      "component": "LDP",
+      "smiles": "NCCc1ccc(O)c(O)c1",
+      "prepared_smiles": "[NH3+]CCc1ccc(O)c(O)c1",
+      "resolution_A": 3.2
+    },
+    "9BS9": {
+      "ligand": "LSD",
+      "component": "7LD",
+      "smiles": "CCN(CC)C(=O)[C@@H]1C=C2c3cccc4[nH]cc(c34)C[C@H]2N(C)C1",
+      "prepared_smiles": "CCN(CC)C(=O)[C@@H]1C=C2c3cccc4[nH]cc(c34)C[C@H]2[NH+](C)C1",
+      "resolution_A": 2.28
+    }
+  },
+  "target": "Human DRD2 / P14416",
+  "alignment_reference": "8IRS"
+}

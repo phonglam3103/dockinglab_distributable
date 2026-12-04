@@ -1,0 +1,13 @@
+# Pinned so the notebooks behave identically for every student, this year and next.
+# Part A (01_analyze_poses.ipynb) needs everything down to py3Dmol.
+# Part B (02_live_docking.ipynb) additionally needs meeko and molsanitizer.
+rdkit==2026.9.1
+numpy==2.5.4
+pandas==3.0.6
+matplotlib==3.11.2
+scikit-learn==1.9.1
+py3Dmol==2.5.5
+meeko==0.7.1
+molsanitizer[pdbqt]==0.8.0
+# Local use only; Colab provides its own notebook server.
+jupyterlab==4.6.4

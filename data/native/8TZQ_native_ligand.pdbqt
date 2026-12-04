@@ -1,0 +1,32 @@
+REMARK SMILES [NH3+]CCc1ccc(O)c(O)c1
+REMARK SMILES IDX 3 1 2 2 1 3 4 7 5 8 11 9 6 10 9 11 7 12 10 13 8 15
+REMARK H PARENT 1 4 1 5 1 6 10 14 8 16
+ROOT
+ATOM      1  C   UNL     1      -1.309  -1.240   0.642  1.00  0.00     0.097 C 
+ENDROOT
+BRANCH   1   2
+ATOM      2  C   UNL     1      -2.370  -0.961  -0.417  1.00  0.00     0.263 C 
+BRANCH   2   3
+ATOM      3  N   UNL     1      -2.774   0.467  -0.376  1.00  0.00    -0.357 N 
+ATOM      4  H   UNL     1      -1.994   1.093  -0.614  1.00  0.00     0.344 HD
+ATOM      5  H   UNL     1      -3.530   0.655  -1.048  1.00  0.00     0.344 HD
+ATOM      6  H   UNL     1      -3.119   0.738   0.555  1.00  0.00     0.344 HD
+ENDBRANCH   2   3
+ENDBRANCH   1   2
+BRANCH   1   7
+ATOM      7  C   UNL     1       0.018  -0.580   0.357  1.00  0.00    -0.038 A 
+ATOM      8  C   UNL     1       0.861  -1.085  -0.644  1.00  0.00     0.008 A 
+ATOM      9  C   UNL     1       0.419   0.552   1.080  1.00  0.00     0.054 A 
+ATOM     10  C   UNL     1       2.086  -0.474  -0.918  1.00  0.00     0.050 A 
+ATOM     11  C   UNL     1       1.643   1.160   0.802  1.00  0.00     0.157 A 
+ATOM     12  C   UNL     1       2.473   0.650  -0.192  1.00  0.00     0.157 A 
+BRANCH  11  13
+ATOM     13  O   UNL     1       1.995   2.261   1.530  1.00  0.00    -0.504 OA
+ATOM     14  H   UNL     1       2.866   2.563   1.218  1.00  0.00     0.293 HD
+ENDBRANCH  11  13
+BRANCH  12  15
+ATOM     15  O   UNL     1       3.667   1.265  -0.443  1.00  0.00    -0.504 OA
+ATOM     16  H   UNL     1       4.118   0.786  -1.159  1.00  0.00     0.293 HD
+ENDBRANCH  12  15
+ENDBRANCH   1   7
+TORSDOF 5

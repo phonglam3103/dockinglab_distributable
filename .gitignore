@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+# Student output, written next to the notebook when Drive is not mounted.
+notebooks/1BG349_docking_lab/
+
+# Instructor answer key — never commit to the public repo.
+data/instructor_labels.csv
