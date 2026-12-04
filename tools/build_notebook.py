@@ -250,36 +250,72 @@ should be able to name after looking at all three.
 """)
 
 code('''
-def view_site(grid, extra_sdf=None, extra_label=None, width=760, height=460):
+def receptor_atoms(grid):
+    """Heavy-atom coordinates of the prepared receptor, with residue labels."""
+    rows = []
+    for line in (DATA / "receptors" / f"{grid}_receptor_prepared.pdb").read_text().splitlines():
+        if line.startswith("ATOM") and line[76:78].strip() != "H":
+            rows.append((int(line[22:26]), line[17:20].strip(),
+                         (float(line[30:38]), float(line[38:46]), float(line[46:54]))))
+    return rows
+
+
+def pocket_residues(grid, ligand, cutoff=4.5):
+    """Residues with any heavy atom within `cutoff` Angstrom of the ligand.
+
+    3Dmol's own "within" selector only searches inside a single model, so it
+    cannot find receptor residues near a ligand that was loaded separately.
+    Doing the distance search here is both correct and inspectable: the
+    returned dictionary is the list of contacts Q1 asks you about.
+    """
+    centres = ligand.GetConformer().GetPositions()
+    heavy = np.array([i for i, atom in enumerate(ligand.GetAtoms())
+                      if atom.GetAtomicNum() > 1])
+    centres = centres[heavy]
+    found = {}
+    for resi, resn, xyz in receptor_atoms(grid):
+        if np.min(np.linalg.norm(centres - np.array(xyz), axis=1)) <= cutoff:
+            found[resi] = resn
+    return dict(sorted(found.items()))
+
+
+def view_site(grid, extra_sdf=None, extra_label=None, width=760, height=460, show_pocket=True):
     """Show the receptor, its native ligand, and optionally one more molecule."""
-    receptor = (DATA / "receptors" / f"{grid}_receptor_prepared.pdb").read_text()
-    native = (DATA / "native" / f"{grid}_native_ligand.sdf").read_text()
+    native_sdf = (DATA / "native" / f"{grid}_native_ligand.sdf").read_text()
+    native = Chem.MolFromMolBlock(native_sdf, removeHs=False)
 
     view = py3Dmol.view(width=width, height=height)
-    view.addModel(receptor, "pdb")
+    view.addModel((DATA / "receptors" / f"{grid}_receptor_prepared.pdb").read_text(), "pdb")
     view.setStyle({"model": 0}, {"cartoon": {"color": "lightgrey", "opacity": 0.75}})
-    view.addModel(native, "sdf")
+    view.addModel(native_sdf, "sdf")
     view.setStyle({"model": 1}, {"stick": {"colorscheme": "orangeCarbon", "radius": 0.18}})
 
-    pocket = {"within": {"distance": 4.5, "sel": {"model": 1}}, "model": 0}
-    view.addStyle(pocket, {"stick": {"colorscheme": "lightgreyCarbon", "radius": 0.1}})
-    view.addResLabels(pocket, {"fontSize": 10, "showBackground": False, "fontColor": "black"})
+    if show_pocket:
+        probe = Chem.MolFromMolBlock(extra_sdf, removeHs=False) if extra_sdf else native
+        pocket = {"resi": list(pocket_residues(grid, probe)), "model": 0}
+        view.addStyle(pocket, {"stick": {"colorscheme": "lightgreyCarbon", "radius": 0.12}})
+        view.addResLabels(pocket, {"fontSize": 10, "showBackground": False, "fontColor": "black"})
 
     if extra_sdf is not None:
         view.addModel(extra_sdf, "sdf")
         view.setStyle({"model": 2}, {"stick": {"colorscheme": "cyanCarbon", "radius": 0.18}})
 
     view.zoomTo({"model": 1})
-    label = f"{grid}: {SETUP['grids'][grid]['ligand']} (orange)"
-    if extra_label:
-        label += f" vs {extra_label} (cyan)"
-    centre = SETUP["box_center"]
-    view.addLabel(label, {"position": {"x": centre[0], "y": centre[1], "z": centre[2] + 12},
-                          "fontSize": 13, "backgroundOpacity": 0.6})
+    view.zoom(0.75)   # pull back so the surrounding pocket stays in frame
     return view.show()
 
 
 view_site("8TZQ")   # dopamine — the endogenous agonist, and the smallest
+''')
+
+code('''
+# The same contacts as a list — this is the raw material for Q1.
+for grid in GRIDS:
+    native = Chem.MolFromMolBlock((DATA / "native" / f"{grid}_native_ligand.sdf").read_text(),
+                                  removeHs=False)
+    contacts = pocket_residues(grid, native)
+    print(f"{grid} ({SETUP['grids'][grid]['ligand']}): "
+          + ", ".join(f"{resn}{resi}" for resi, resn in contacts.items()))
 ''')
 
 code('''
@@ -324,6 +360,7 @@ def view_residue(grid, resi, radius=6.0):
     view.setStyle({}, {"cartoon": {"color": "lightgrey", "opacity": 0.5}})
     target = {"resi": resi}
     view.addStyle(target, {"stick": {"colorscheme": "yellowCarbon", "radius": 0.2}})
+    # "within" works here because everything is in one model.
     view.addStyle({"within": {"distance": radius, "sel": target}},
                   {"stick": {"colorscheme": "lightgreyCarbon", "radius": 0.1}})
     view.addResLabels(target, {"fontSize": 12, "showBackground": False, "fontColor": "black"})
@@ -969,14 +1006,17 @@ view.addModel((DATA / "native" / f"{MY_GRID}_native_ligand.sdf").read_text(), "s
 view.setStyle({"model": 1}, {"stick": {"colorscheme": "orangeCarbon", "radius": 0.14}})
 view.addModel(Chem.MolToMolBlock(pose), "sdf")
 view.setStyle({"model": 2}, {"stick": {"colorscheme": "greenCarbon", "radius": 0.2}})
-pocket = {"within": {"distance": 4.5, "sel": {"model": 2}}, "model": 0}
-view.addStyle(pocket, {"stick": {"colorscheme": "lightgreyCarbon", "radius": 0.11}})
+contacts = pocket_residues(MY_GRID, pose)
+pocket = {"resi": list(contacts), "model": 0}
+view.addStyle(pocket, {"stick": {"colorscheme": "lightgreyCarbon", "radius": 0.12}})
 view.addResLabels(pocket, {"fontSize": 11, "showBackground": False, "fontColor": "black"})
 view.zoomTo({"model": 2})
+view.zoom(0.75)
 view.show()
 
 print(f"{DESIGN}: {score:.2f} kcal/mol, green. Native ligand in orange.")
 print(f"SMILES: {MY_MOLECULES[DESIGN]}")
+print("Contacts: " + ", ".join(f"{resn}{resi}" for resi, resn in contacts.items()))
 ''')
 
 question("Q10",

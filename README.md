@@ -41,7 +41,11 @@ jupyter lab notebooks/D2_Docking_Lab_1BG349.ipynb
 ```
 
 Vina binaries for Linux, macOS (Intel and Apple Silicon) and Windows are in `bin/`, and the
-notebook picks the right one. Everything works offline once cloned.
+notebook picks the right one.
+
+Docking, the data and the plots work offline once cloned. The **3D viewers do not**:
+py3Dmol fetches 3Dmol.js from `cdn.jsdelivr.net` when a viewer first renders, so those
+cells need an internet connection. Everything else in the notebook still runs without one.
 
 ---
 
@@ -58,7 +62,8 @@ data/
                            (100 compounds x 3 grids, best pose each)
   reference/               native and cross-docking runs, up to 10 poses each
   receptors/               prepared receptor PDBQT (docking) and PDB (display)
-  native/                  co-crystallised ligands: prepared, and experimental
+  native/                  co-crystallised ligands: receptor-frame display copy,
+                           docking input, and experimental RMSD reference
   benchmark_scores.csv     full retrospective benchmark, scores only, 4,860 rows
   library_compounds.csv    blind library IDs and SMILES
   docking_setup.json       box, engine settings and structure metadata
