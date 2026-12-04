@@ -21,9 +21,55 @@ def md(text):
                   "source": text.strip("\n").splitlines(keepends=True)})
 
 
-def code(text):
-    cells.append({"cell_type": "code", "execution_count": None, "metadata": {},
-                  "outputs": [], "source": text.strip("\n").splitlines(keepends=True)})
+# Every code cell is rendered as a Colab "form": students see a title, a run
+# button and any input widgets, not the code. The code is still there — double
+# clicking a cell reveals it — so nothing is hidden from a curious student.
+# Keys are a distinctive snippet of the cell; the build fails if one is missing,
+# which keeps titles and cells from drifting apart.
+TITLES = {
+    "REPO_URL =": "Step 1 · Install the software and download the lab data",
+    "MOUNT_DRIVE": "Step 2 · Choose where to save your work",
+    "import json, gzip": "Step 3 · Load the toolkit and the lab settings",
+    "def load_poses": "Load the docked poses",
+    "def receptor_atoms": "Build the 3D viewer",
+    "# The same contacts": "Q1 · List the binding-site contacts",
+    "STRUCTURE =": "Q1 · Look at a binding site in 3D",
+    "def view_residue": "Q2 · Look at a residue up close",
+    "# What Vina actually reads": "Q2 · Count the hydrogens Vina uses",
+    "results = pd.read_csv": "Q3 · Redocking results for all three structures",
+    "reference_poses,": "Load the reference poses",
+    "REDOCKED_POSE": "Q3 · Compare a redocked pose with experiment",
+    "CONTROL_GRID =": "Q4 · Choose the structure to experiment on",
+    "def run_vina": "Set up the docking tools",
+    "control_receptor =": "Q4 · Run the search-effort experiment  (takes ~40 s)",
+    "fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))": "Q4 · Plot cost against benefit",
+    "top_rmsd = pd.read_csv": "Q5 · Cross-docking matrices",
+    "scores = pd.read_csv": "Q6 · Score distributions: actives against decoys",
+    "from sklearn.metrics": "Q7 · ROC curves and enrichment factors",
+    "MY_GRID =": "Q8 · Commit to your screening grid",
+    "compounds = pd.read_csv": "Q9 · Rank the blind library",
+    "LOOK_AT_RANK": "Q9 · Inspect one compound's pose",
+    "NOMINATION_1": "Q9 · Record your five nominations",
+    "DESIGN_1_SMILES": "Q10 · Enter the molecules you designed",
+    "def prepare": "Q10 · Prepare your molecules at pH 7",
+    "rows, best_poses": "Q10 · Dock your molecules  (about a minute each)",
+    "library_scores =": "Q10 · Compare your designs with the library",
+    "SHOW_DESIGN": "Q10 · Look at your design in the pocket",
+    "bundle = {": "Save everything to your results folder",
+}
+
+
+def code(text, form=True):
+    body = text.strip("\n")
+    metadata = {}
+    if form:
+        title = next((v for k, v in TITLES.items() if k in body), None)
+        if title is None:
+            raise ValueError(f"No title for cell starting: {body.splitlines()[0][:70]!r}")
+        body = f'#@title {title} {{ display-mode: "form" }}\n' + body
+        metadata = {"cellView": "form"}
+    cells.append({"cell_type": "code", "execution_count": None, "metadata": metadata,
+                  "outputs": [], "source": body.splitlines(keepends=True)})
 
 
 def question(qid, prompt, destination):
@@ -64,10 +110,18 @@ you have not saved goes with it.
 
 ### How this notebook works
 
-Run the cells in order, top to bottom (`Shift + Enter`). The **questions are in this
-notebook**, in the boxes marked Q1 to Q11, numbered to match your assignment brief. Write
-your answers in the markdown cell underneath each one. Nothing is submitted automatically —
-you carry these answers into your group's PowerPoint deck.
+**You do not need to read or write any code.** Each step is a panel with a title, a play
+button and — where there is a choice to make — a dropdown, a slider or a text box. Press
+the play button on each panel in turn, from the top.
+
+In a hurry? **`Runtime → Run all`** runs the whole lab start to finish, then you go back and
+change the choices that are yours to make and re-run just those panels.
+
+The **questions are in this notebook**, in the boxes marked Q1 to Q11, numbered to match
+your assignment brief. Write your answers in the markdown cell underneath each one. Nothing
+is submitted automatically — you carry these answers into your group's PowerPoint deck.
+
+*(Curious what a panel actually does? Double-click its title to reveal the code.)*
 
 Sections 4, 5 and 11 run AutoDock Vina on this machine and take real time: budget about an
 hour for the whole notebook. **Those sections save their results and skip work that is
@@ -155,13 +209,13 @@ download your results yourself.
 """)
 
 code('''
+MOUNT_DRIVE = True  #@param {type:"boolean"}
+
 WORK = None
-if IN_COLAB:
-    response = input("Mount Google Drive to save results? [Y/n] ").strip().lower()
-    if response in ("", "y", "yes"):
-        from google.colab import drive
-        drive.mount("/content/drive")
-        WORK = Path("/content/drive/MyDrive/1BG349_docking_lab")
+if IN_COLAB and MOUNT_DRIVE:
+    from google.colab import drive
+    drive.mount("/content/drive")
+    WORK = Path("/content/drive/MyDrive/1BG349_docking_lab")
 if WORK is None:
     WORK = Path.cwd() / "1BG349_docking_lab"
 
@@ -238,6 +292,20 @@ def load_poses(folder, grids=GRIDS):
     return molecules, pd.DataFrame(rows)
 
 
+def heavy_atom_rmsd(reference, probe):
+    """RMSD without re-fitting: both are already in the receptor's frame.
+
+    Symmetry matters — a phenyl ring flipped by 180 degrees is the same pose —
+    so take the best match over all equivalent atom orderings.
+    """
+    ref, mob = Chem.RemoveHs(Chem.Mol(reference)), Chem.RemoveHs(Chem.Mol(probe))
+    matches = mob.GetSubstructMatches(ref, uniquify=False, useChirality=False, maxMatches=10000)
+    if not matches:
+        return float("nan")
+    r, m = ref.GetConformer().GetPositions(), mob.GetConformer().GetPositions()
+    return float(min(np.sqrt(np.mean(np.sum((r - m[list(match)]) ** 2, axis=1))) for match in matches))
+
+
 library_poses, library = load_poses(DATA / "poses")
 print(f"{len(library)} poses, {library.ligand_id.nunique()} compounds, {len(GRIDS)} grids")
 library.head()
@@ -248,10 +316,10 @@ library.head()
 md("""
 ## 2. Look at the binding site
 
-Rotate each structure. The receptor is a grey cartoon, residues within 4.5 Å of the ligand
-are sticks with labels, and the native ligand is orange. These contacts are what your
-compounds will have to compete with — and the interaction that matters most is one you
-should be able to name after looking at all three.
+Pick a structure from the dropdown and rotate it with the mouse. The receptor is a grey
+cartoon, residues within 4.5 Å of the ligand are sticks with labels, and the native ligand
+is orange. Look at all three — these contacts are what your compounds must compete with,
+and one interaction is shared by all three agonists.
 """)
 
 code('''
@@ -308,9 +376,15 @@ def view_site(grid, extra_sdf=None, extra_label=None, width=760, height=460, sho
     view.zoomTo({"model": 1})
     view.zoom(0.75)   # pull back so the surrounding pocket stays in frame
     return view.show()
+''')
 
+code('''
+STRUCTURE = "8TZQ"  #@param ["8IRS", "8TZQ", "9BS9"]
 
-view_site("8TZQ")   # dopamine — the endogenous agonist, and the smallest
+print(f"{STRUCTURE}: {SETUP['grids'][STRUCTURE]['ligand']} "
+      f"({SETUP['grids'][STRUCTURE]['resolution_A']} A). "
+      "Ligand in orange, pocket residues labelled.")
+view_site(STRUCTURE)
 ''')
 
 code('''
@@ -323,13 +397,6 @@ for grid in GRIDS:
           + ", ".join(f"{resn}{resi}" for resi, resn in contacts.items()))
 ''')
 
-code('''
-view_site("8IRS")   # rotigotine — a Parkinson's drug
-''')
-
-code('''
-view_site("9BS9")   # LSD — much larger
-''')
 
 question("Q1",
          "For dopamine (8TZQ), rotigotine (8IRS) and LSD (9BS9), identify the ligand groups "
@@ -352,8 +419,9 @@ Histidine is the awkward one. It can carry its proton on ND1 (**HID**), on NE2 (
 or on both if it is protonated and positively charged (**HIP**). The choice flips which
 nitrogen donates and which accepts — and therefore what can bind.
 
-Look at His393 in each prepared structure. The hydrogens you see were added by preparation;
-they are a decision somebody made, not an experimental observation.
+Look at His393 in each prepared structure — change the structure in the dropdown and press
+play again. The hydrogens you see were added by preparation; they are a decision somebody
+made, not an experimental observation.
 """)
 
 code('''
@@ -373,7 +441,10 @@ def view_residue(grid, resi, radius=6.0):
     return view.show()
 
 
-view_residue("8IRS", 393)   # change the structure and re-run for the other two
+RESIDUE_STRUCTURE = "8IRS"  #@param ["8IRS", "8TZQ", "9BS9"]
+RESIDUE_NUMBER = 393  #@param {type:"integer"}
+
+view_residue(RESIDUE_STRUCTURE, RESIDUE_NUMBER)
 ''')
 
 code('''
@@ -433,6 +504,16 @@ themselves: pose 1 is what docking would hand you if you never looked further.
 code('''
 reference_poses, reference = load_poses(DATA / "reference")
 
+def crystal_ligand(grid):
+    """The experimental coordinates — the answer a redocked pose is judged against."""
+    return Chem.SDMolSupplier(str(DATA / "native" / f"{grid}_native_aligned.sdf"),
+                              removeHs=False)[0]
+
+
+def reference_rmsd(grid, pose):
+    return heavy_atom_rmsd(crystal_ligand(grid), pose)
+
+
 def view_redocking(grid, pose_rank=1):
     """Overlay one redocked pose (cyan) on the experimental ligand (orange)."""
     mol = reference_poses[(grid, grid, pose_rank)]
@@ -440,12 +521,21 @@ def view_redocking(grid, pose_rank=1):
     return view_site(grid, Chem.MolToMolBlock(mol), f"redocked pose {pose_rank}, {score:.2f} kcal/mol")
 
 
-view_redocking("8TZQ", pose_rank=1)
+print(f"{len(reference)} reference poses loaded.")
 ''')
 
 code('''
-# Dopamine is small and nearly symmetric. Its second pose is worth a look.
-view_redocking("8TZQ", pose_rank=2)
+# Dopamine is small and nearly symmetric, so pose 1 and pose 2 differ in a way
+# that matters. Compare them.
+REDOCKED_STRUCTURE = "8TZQ"  #@param ["8IRS", "8TZQ", "9BS9"]
+REDOCKED_POSE = 2  #@param {type:"slider", min:1, max:10, step:1}
+
+mol = reference_poses[(REDOCKED_STRUCTURE, REDOCKED_STRUCTURE, REDOCKED_POSE)]
+rmsd = reference_rmsd(REDOCKED_STRUCTURE, mol)
+print(f"Pose {REDOCKED_POSE}: {mol.GetDoubleProp('vina_affinity'):.2f} kcal/mol, "
+      f"{rmsd:.2f} A from the experimental pose"
+      f"{'  <- within 2 A, essentially correct' if rmsd < 2 else ''}")
+view_redocking(REDOCKED_STRUCTURE, REDOCKED_POSE)
 ''')
 
 question("Q3",
@@ -471,10 +561,10 @@ or 9BS9 to see a case that behaves well.
 """)
 
 code('''
-CONTROL_GRID = "8TZQ"   # <- the structure for the redocking control and the search experiment
+CONTROL_GRID = "8TZQ"  #@param ["8IRS", "8TZQ", "9BS9"]
 
-assert CONTROL_GRID in GRIDS, f"Choose one of {GRIDS}"
 print(f"Control: redocking {SETUP['grids'][CONTROL_GRID]['ligand']} into {CONTROL_GRID}")
+print("8TZQ is the interesting one — it is where the top pose and the best pose disagree.")
 ''')
 
 code('''
@@ -523,21 +613,7 @@ def read_poses(pdbqt_path):
     return list(zip(scores, [Chem.Mol(mol, confId=c.GetId()) for c in mol.GetConformers()]))
 
 
-def heavy_atom_rmsd(reference, probe):
-    """RMSD without re-fitting: both are already in the receptor's frame.
-
-    Symmetry matters — a phenyl ring flipped by 180 degrees is the same pose —
-    so take the best match over all equivalent atom orderings.
-    """
-    ref, mob = Chem.RemoveHs(Chem.Mol(reference)), Chem.RemoveHs(Chem.Mol(probe))
-    matches = mob.GetSubstructMatches(ref, uniquify=False, useChirality=False, maxMatches=10000)
-    if not matches:
-        return float("nan")
-    r, m = ref.GetConformer().GetPositions(), mob.GetConformer().GetPositions()
-    return float(min(np.sqrt(np.mean(np.sum((r - m[list(match)]) ** 2, axis=1))) for match in matches))
-
-
-print("Helpers ready.")
+print("Docking tools ready.")
 ''')
 
 code('''
@@ -767,13 +843,12 @@ evidence you have gathered: redocking (Q3), search behaviour (Q4), transferabili
 enrichment (Q7). Choosing after seeing the screening results is picking the answer you
 like, not applying a method.
 
-Set it below. Everything from here on uses it.
+Choose it in the dropdown below. Everything from here on uses it.
 """)
 
 code('''
-MY_GRID = "8IRS"   # <- your choice: 8IRS, 8TZQ or 9BS9
+MY_GRID = "8IRS"  #@param ["8IRS", "8TZQ", "9BS9"]
 
-assert MY_GRID in GRIDS, f"Choose one of {GRIDS}"
 RECEPTOR = (DATA / "receptors" / f"{MY_GRID}_receptor.pdbqt").resolve()
 print(f"Screening grid: {MY_GRID} ({SETUP['grids'][MY_GRID]['ligand']})")
 display(enrichment[enrichment.grid == MY_GRID])
@@ -811,9 +886,18 @@ shortlist.insert(0, "rank", shortlist.index + 1)
 display(shortlist.head(20)[["rank", "ligand_id", "vina_affinity", "SMILES"]])
 ''')
 
-code('''
-COMPOUND = shortlist.ligand_id.iloc[0]   # <- work through the top 10 or so
+md("""
+Now look at the poses themselves, not just the numbers. Move the slider to walk down the
+ranking and press play again for each one. Ask of every compound: does its basic nitrogen
+reach the aspartate you identified in Q1? Does the pose fill the pocket, or is part of it
+hanging into solvent? A good score with a pose that makes none of the native interactions
+is a score to distrust — and saying so is exactly what Q9 is asking for.
+""")
 
+code('''
+LOOK_AT_RANK = 1  #@param {type:"slider", min:1, max:20, step:1}
+
+COMPOUND = shortlist.ligand_id.iloc[LOOK_AT_RANK - 1]
 mol = library_poses[(MY_GRID, COMPOUND, 1)]
 print(f"{COMPOUND}: {mol.GetDoubleProp('vina_affinity'):.2f} kcal/mol in {MY_GRID}")
 print("SMILES:", Chem.MolToSmiles(Chem.RemoveHs(mol)))
@@ -821,14 +905,23 @@ view_site(MY_GRID, Chem.MolToMolBlock(mol), f"{COMPOUND} pose 1")
 ''')
 
 code('''
-# Your five nominations, best first, each with a one-line structural reason.
-NOMINATIONS = {
-    shortlist.ligand_id.iloc[0]: "reason...",
-    shortlist.ligand_id.iloc[1]: "reason...",
-    shortlist.ligand_id.iloc[2]: "reason...",
-    shortlist.ligand_id.iloc[3]: "reason...",
-    shortlist.ligand_id.iloc[4]: "reason...",
-}
+#@markdown Your five nominations, best first, each with a one-line structural reason.
+NOMINATION_1 = "VS004"  #@param {type:"string"}
+REASON_1 = ""  #@param {type:"string"}
+NOMINATION_2 = "VS015"  #@param {type:"string"}
+REASON_2 = ""  #@param {type:"string"}
+NOMINATION_3 = "VS082"  #@param {type:"string"}
+REASON_3 = ""  #@param {type:"string"}
+NOMINATION_4 = "VS058"  #@param {type:"string"}
+REASON_4 = ""  #@param {type:"string"}
+NOMINATION_5 = "VS011"  #@param {type:"string"}
+REASON_5 = ""  #@param {type:"string"}
+
+NOMINATIONS = {NOMINATION_1: REASON_1, NOMINATION_2: REASON_2, NOMINATION_3: REASON_3,
+               NOMINATION_4: REASON_4, NOMINATION_5: REASON_5}
+unknown = [c for c in NOMINATIONS if c not in set(shortlist.ligand_id)]
+if unknown:
+    raise ValueError(f"Not compounds in this library: {unknown}")
 
 chosen = shortlist[shortlist.ligand_id.isin(NOMINATIONS)][["rank", "ligand_id", "vina_affinity", "SMILES"]].copy()
 chosen["reason"] = chosen.ligand_id.map(NOMINATIONS)
@@ -853,7 +946,7 @@ md("""
 Your medicinal chemist asks what to make next. Propose molecules, prepare them exactly as
 the library was prepared, and dock them into your chosen grid.
 
-Write them as **SMILES**. If you are not fluent in SMILES, draw the molecule at
+Paste them into the boxes as **SMILES**. If you are not fluent in SMILES, draw the molecule at
 [pubchem.ncbi.nlm.nih.gov//edit3](https://pubchem.ncbi.nlm.nih.gov//edit3) and copy the
 string out, or start from one of your Q9 nominations and modify it.
 
@@ -865,12 +958,20 @@ Keep the list to **5–20 molecules** — this is where the time goes.
 """)
 
 code('''
-MY_MOLECULES = {
-    # name: SMILES   — replace these with your own designs
-    "design_1": "CCCN(CCc1cccs1)C1CCc2c(O)cccc2C1",
-    "design_2": "CCCN(CCc1ccco1)C1CCc2c(O)cccc2C1",
-    "design_3": "CCCN(CCc1ccccc1)C1CCc2c(O)cccc2C1",
-}
+#@markdown Paste a SMILES string for each molecule you want to dock.
+#@markdown Leave a box empty to skip it. Five is plenty; the examples are
+#@markdown rotigotine analogues, so replace them with your own designs.
+DESIGN_1_SMILES = "CCCN(CCc1cccs1)C1CCc2c(O)cccc2C1"  #@param {type:"string"}
+DESIGN_2_SMILES = "CCCN(CCc1ccco1)C1CCc2c(O)cccc2C1"  #@param {type:"string"}
+DESIGN_3_SMILES = "CCCN(CCc1ccccc1)C1CCc2c(O)cccc2C1"  #@param {type:"string"}
+DESIGN_4_SMILES = ""  #@param {type:"string"}
+DESIGN_5_SMILES = ""  #@param {type:"string"}
+
+MY_MOLECULES = {f"design_{i}": s.strip() for i, s in enumerate(
+    [DESIGN_1_SMILES, DESIGN_2_SMILES, DESIGN_3_SMILES, DESIGN_4_SMILES, DESIGN_5_SMILES], 1)
+    if s.strip()}
+if not MY_MOLECULES:
+    raise ValueError("Enter at least one SMILES string above.")
 
 sketches = []
 for name, smiles in MY_MOLECULES.items():
@@ -999,8 +1100,9 @@ until the key interaction is visible, then use your operating system's screensho
 """)
 
 code('''
-DESIGN = summary.name.iloc[0]   # <- change to inspect the others
+SHOW_DESIGN = 1  #@param {type:"slider", min:1, max:5, step:1}
 
+DESIGN = summary.name.iloc[min(SHOW_DESIGN, len(summary)) - 1]
 state = summary[summary.name == DESIGN].state.iloc[0]
 score, pose = best_poses[(DESIGN, state)][0]
 

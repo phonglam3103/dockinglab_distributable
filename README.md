@@ -18,10 +18,16 @@ One notebook, start to finish: **`notebooks/D2_Docking_Lab_1BG349.ipynb`**
 Click the badge. Then, **before anything else**, choose `File → Save a copy in Drive` —
 Colab deletes a session when it times out, and unsaved work goes with it.
 
-Work through the notebook top to bottom. The assignment questions are **inside it**, in the
-boxes marked Q1 to Q11, numbered to match your brief. Write your answers in the markdown
-cell under each question. Nothing is submitted automatically — you carry your answers into
-your group's PowerPoint deck and upload that to Studium.
+**You do not need to read or write any code.** Every step is a panel with a title, a play
+button, and — where there is a choice to make — a dropdown, a slider or a text box. Press
+play on each panel from the top, or use `Runtime → Run all` to run the whole lab and then
+go back and change your own choices. Double-clicking a panel's title reveals the code
+underneath, for anyone who wants to see it.
+
+The assignment questions are **inside the notebook**, in the boxes marked Q1 to Q11,
+numbered to match your brief. Write your answers in the markdown cell under each question.
+Nothing is submitted automatically — you carry your answers into your group's PowerPoint
+deck and upload that to Studium.
 
 Budget about an hour. Most of it is reading and interpreting; sections 5 and 11 run
 AutoDock Vina on the Colab machine and are where the time goes. Those sections **save their
@@ -70,6 +76,18 @@ data/
   results.csv, redocking.csv, crossdocking_*.csv
 bin/                       AutoDock Vina 1.2.7, four platforms
 ```
+
+### The notebook is a set of Colab forms
+
+Students see titles, play buttons and input widgets — not code. Every code cell carries
+`#@title ... { display-mode: "form" }` and `"cellView": "form"`, and the choices that are
+theirs to make are `#@param` widgets: grid dropdowns, a rank slider for walking down the
+screening list, text boxes for the five nominations and for their designed SMILES. There is
+no `input()` call anywhere, so `Runtime → Run all` completes without blocking.
+
+Double-clicking a title still reveals the code, so nothing is actually hidden — it is out
+of the way by default rather than removed. If you would rather a particular step showed its
+code, change that cell's `display-mode` to `"both"` in `tools/build_notebook.py`.
 
 ### Editing the notebook
 
