@@ -171,14 +171,23 @@ nothing: finished runs are reused from the results folder.
 
 ### After you push a change: Colab caches the notebook
 
-Colab caches the notebook it loads from GitHub, and a plain reload can keep serving
-the old one for some time. After pushing a change, open it once with
+Colab caches the notebook it loads from GitHub, and a plain reload keeps serving the old
+one. Appending `?flush_cache=true` to the Colab URL usually forces a re-read:
 
 ```
 https://colab.research.google.com/github/phonglam3103/dockinglab_distributable/blob/main/notebooks/D2_Docking_Lab_1BG349.ipynb?flush_cache=true
 ```
 
-and confirm your change is actually in the cell before telling students it is live.
+but it is not instant — it has been seen still serving a stale copy several minutes and
+several reloads after a push. **Do not judge a push by what Colab shows you.** The
+authoritative check is the raw file, which updates immediately:
+
+```bash
+curl -s https://raw.githubusercontent.com/phonglam3103/dockinglab_distributable/main/notebooks/D2_Docking_Lab_1BG349.ipynb | head -40
+```
+
+If the raw file is right, the push is fine and Colab will catch up. Allow for this when
+pushing a change on the morning of a lab session.
 
 There is a second layer: a student who ran the notebook and later reconnects keeps the
 clone from their earlier session. The setup cell therefore fetches and hard-resets an
