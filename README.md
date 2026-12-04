@@ -123,6 +123,16 @@ Redocking, native pairs:
 | 8TZQ | dopamine | 2.06 Å | 0.29 Å, rank 2 | fails at the 2 Å line |
 | 9BS9 | LSD | 0.46 Å | 0.46 Å, rank 1 | pass |
 
+Verified on Colab: the live redocking in section 5 reproduces the reference row above
+to three decimals (top score -6.131, top RMSD 2.06 A, best RMSD 0.29 A at exhaustiveness
+8), because Colab runs the same `vina_1.2.7_linux_x86_64` binary the reference was
+computed with.
+
+**Students running locally on macOS will differ slightly** — the same seed on a different
+platform gave -6.17 / 2.07 / 0.21 on an Apple Silicon Mac. The conclusions are identical
+and the tables above are read from shipped CSV files so they never vary, but do not ask
+students to match live docking numbers to two decimals unless they are on Colab.
+
 **8TZQ failing its own redocking is deliberate**, and sections 4 and 5 are built around it.
 The search finds the right pose and puts it at rank 2; the scoring function ranks a wrong
 pose first. Students should be able to name that as a scoring failure rather than a
